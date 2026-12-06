@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Endless Conversations™ — Quick POS & QR Scanner</title>
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<style>
+  :root {
+    --bg: #0f1115;
+    --card: #181b20;
+    --border: #2a2f3a;
+    --text: #f3f4f6;
+    --muted: #9ca3af;
+    --accent: #ffffff;
+    --accent-text: #0f1115;
+    --green: #10b981;
+    --amber: #f59e0b;
+    --red: #ef4444;
+  }
+  * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  body { margin: 0; background: var(--bg); color: var(--text); padding: 14px 14px 110px; }
+  h1 { font-size: 18px; margin: 0 0 4px; letter-spacing: 0.4px; }
+  .sub { font-size: 12px; color: var(--muted); margin-bottom: 14px; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 14px; margin-bottom: 12px; }
+  .card-title { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.8px; color: var(--muted); margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+  input, select { width: 100%; background: #111318; border: 1px solid var(--border); color: var(--text); padding: 10px 12px; border-radius: 8px; font-size: 14px; margin-bottom: 10px; }
+  input:focus, select:focus { outline: none; border-color: #60a5fa; }
+  .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .field-wrap { position: relative; }
+  .btn { border: none; border-radius: 8px; padding: 11px 14px; font-size: 14px; font-weight: 600; cursor: pointer; width: 100%; transition: opacity 0.15s; }
+  .btn:active { opacity: 0.8; }
+  .btn-primary { background: var(--accent); color: var(--accent-text); }
+  .btn-green { background: var(--green); color: #052e16; }
+  .btn-outline { background: transparent; border: 1px solid var(--border); color: var(--text); }
+  .btn-sm { padding: 7px 10px; font-size: 12px; width: auto; }
+  .pills { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+  .pill { background: #111318; border: 1px solid var(--border); color: var(--text); padding: 8px 11px; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; }
+  .pill.active { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+  #reader { width: 100%; border-radius: 8px; overflow: hidden; margin-top: 8px; display: none; }
+  .cart-item { display: flex; justify-content: space-between; align-items: center; padding: 9px 0; border-bottom: 1px solid var(--border); }
+  .cart-item:last-child { border-bottom: none; }
+  .sku-code { font-weight: 700; font-size: 13px; }
+  .sku-meta { font-size: 11px; color: var(--muted); }
+  .qty-box { display: flex; align-items: center; gap: 8px; }
+  .qty-btn { width: 30px; height: 30px; border-radius: 6px; border: 1px solid var(--border); background: #111318; color: var(--text); font-size: 16px; font-weight: 700; cursor: pointer; }
+  .tier-badge { font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 99px; }
+  .tier-single { background: rgba(245, 158, 11, 0.18); color: var(--amber); }
+  .tier-bulk { background: rgba(16, 185, 129, 0.2); color: var(--green); }
+  .resume-tag { display: none; font-size: 11px; color: #34d399; margin-top: -6px; margin-bottom: 10px; }
+  .resume-tag.active { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .suggestions { position: absolute; left: 0; right: 0; top: 64px; background: #181b20; border: 1px solid #3b4252; border-radius: 8px; z-index: 40; max-height: 200px; overflow-y: auto; display: none; box-shadow: 0 10px 24px rgba(0,0,0,0.45); }
+  .suggestions.show { display: block; }
+  .suggestion-row { padding: 9px 12px; border-bottom: 1px solid var(--border); cursor: pointer; }
+  .suggestion-row:last-child { border-bottom: none; }
+  .suggestion-row:hover { background: #222730; }
+  .suggestion-top { display: flex; justify-content: space-between; align-items: center; font-size: 13px; font-weight: 700; }
+  .suggestion-sub { font-size: 11px; color: var(--muted); }
+  .sticky-bar { position: fixed; bottom: 0; left: 0; right: 0; background: #13161c; border-top: 1px solid var(--border); padding: 12px 14px; display: flex; gap: 10px; align-items: center; z-index: 50; }
+  .sticky-info { flex: 1; }
+  .sticky-count { font-size: 15px; font-weight: 700; }
+  .sticky-sub { font-size: 11px; color: var(--muted); }
+  .toast { position: fixed; top: 14px; left: 14px; right: 14px; background: #1f2937; border: 1px solid var(--green); color: #fff; padding: 12px 14px; border-radius: 10px; font-size: 13px; z-index: 100; display: none; box-shadow: 0 8px 24px rgba(0,0,0,0.45); }
+</style>
+</head>
+<body>
+
+<div id="toast" class="toast"></div>
+
+<h1>Endless Conversations™ POS</h1>
+<div class="sub">Scan polybag QR codes or tap SKUs to log straight into Sales Log</div>
+
+<!-- 1. CUSTOMER & ORDER HEADER -->
+<div class="card">
+  <div class="card-title">
+    <span>1. Customer Details (Entered Once Per Order)</span>
+    <button class="btn btn-outline btn-sm" type="button" onclick="resetOrderResume()">New Order</button>
+  </div>
+
+  <div class="row-2">
+    <div class="field-wrap">
+      <label>Customer / Brand Name *</label>
+      <input type="text" id="customerName" placeholder="Type name to search or enter new" oninput="onCustomerNameInput()" onfocus="onCustomerNameInput()" autocomplete="off">
+      <div id="customerSuggestions" class="suggestions"></div>
+    </div>
+    <div>
+      <label>Resume Order ID (Optional)</label>
+      <input type="text" id="resumeOrderId" placeholder="e.g. ORD 0005 (blank = new)" oninput="onResumeOrderInput()" autocomplete="off">
+    </div>
+  </div>
+
+  <div id="resumeStatus" class="resume-tag">
+    <span id="resumeStatusText"></span>
+  </div>
+
+  <div class="row-2">
+    <div>
+      <label>Phone / WhatsApp</label>
+      <input type="tel" id="phone" placeholder="080...">
+    </div>
+    <div>
+      <label>Sales Channel</label>
+      <select id="channel">
+        <option value="WhatsApp DM">WhatsApp DM</option>
+        <option value="Instagram DM">Instagram DM</option>
+        <option value="TikTok DM">TikTok DM</option>
+        <option value="Walk-in / Direct">Walk-in / Direct</option>
+        <option value="Website">Website</option>
+      </select>
+    </div>
+  </div>
+  <div class="row-2">
+    <div>
+      <label>Order Date</label>
+      <input type="date" id="orderDate">
+    </div>
+    <div>
+      <label>Payment Status</label>
+      <select id="paymentStatus">
+        <option value="Paid">Paid</option>
+        <option value="Pending / Invoiced">Pending / Invoiced</option>
+        <option value="Part Payment">Part Payment</option>
+      </select>
+    </div>
+  </div>
+</div>
+
+<!-- 2. SCANNER OR QUICK TAP -->
+<div class="card">
+  <div class="card-title">
+    <span>2. Add Shirts (Scan QR or Tap)</span>
+    <button class="btn btn-outline btn-sm" id="scanToggleBtn" type="button" onclick="toggleScanner()">📷 Open QR Camera</button>
+  </div>
+  <div id="reader"></div>
+
+  <label style="margin-top:6px;">Select GSM</label>
+  <div class="pills" id="gsmPills"></div>
+
+  <label>Select Colorway</label>
+  <div class="pills" id="colorPills"></div>
+
+  <label>Select Size (Tap to Add +1)</label>
+  <div class="pills" id="sizePills"></div>
+</div>
+
+<!-- 3. ORDER CART -->
+<div class="card">
+  <div class="card-title">
+    <span>3. Order Cart</span>
+    <span id="tierBadge" class="tier-badge tier-single">Single Tier (&lt;10 pcs)</span>
+  </div>
+  <div id="cartList"><div class="sub" style="margin:0;">No items added yet. Scan a QR code or tap a size above.</div></div>
+</div>
+
+<!-- STICKY SUBMIT BAR -->
+<div class="sticky-bar">
+  <div class="sticky-info">
+    <div class="sticky-count"><span id="totalPieces">0</span> Pieces Selected</div>
+    <div class="sticky-sub" id="stickySub">Add 10+ pcs to unlock Bulk Tier</div>
+  </div>
+  <button class="btn btn-green" style="width:auto; padding:12px 18px;" id="submitBtn" type="button" onclick="submitOrder()">Log to Sheet</button>
+</div>
+
+<script>
+  // =========================================================================
+  // PASTE YOUR GOOGLE APPS SCRIPT WEB APP URL BETWEEN THE QUOTES BELOW:
+  // =========================================================================
+  const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyHjMfXu1Mgi8y2bEj8YhBEOiJ6-r3TvhJbziwIrVi3DseUCjYr-09vCejUyTEZxlw9/exec";
+  const PHONE_ORDERS_KEY = "ec_pos_phone_orders_v1";
+
+  const SKU_CATALOG = [{"SKU Code": "SKU-280-WHT-M", "Colorway": "White", "GSM": "280gsm", "Size": "M"}, {"SKU Code": "SKU-280-WHT-L", "Colorway": "White", "GSM": "280gsm", "Size": "L"}, {"SKU Code": "SKU-280-WHT-XL", "Colorway": "White", "GSM": "280gsm", "Size": "XL"}, {"SKU Code": "SKU-280-WHT-2XL", "Colorway": "White", "GSM": "280gsm", "Size": "2XL"}, {"SKU Code": "SKU-280-WHT-3XL", "Colorway": "White", "GSM": "280gsm", "Size": "3XL"}, {"SKU Code": "SKU-280-BLK-M", "Colorway": "Black", "GSM": "280gsm", "Size": "M"}, {"SKU Code": "SKU-280-BLK-L", "Colorway": "Black", "GSM": "280gsm", "Size": "L"}, {"SKU Code": "SKU-280-BLK-XL", "Colorway": "Black", "GSM": "280gsm", "Size": "XL"}, {"SKU Code": "SKU-280-BLK-2XL", "Colorway": "Black", "GSM": "280gsm", "Size": "2XL"}, {"SKU Code": "SKU-280-BLK-3XL", "Colorway": "Black", "GSM": "280gsm", "Size": "3XL"}, {"SKU Code": "SKU-280-NVB-M", "Colorway": "Navy Blue", "GSM": "280gsm", "Size": "M"}, {"SKU Code": "SKU-280-NVB-L", "Colorway": "Navy Blue", "GSM": "280gsm", "Size": "L"}, {"SKU Code": "SKU-280-NVB-XL", "Colorway": "Navy Blue", "GSM": "280gsm", "Size": "XL"}, {"SKU Code": "SKU-280-NVB-2XL", "Colorway": "Navy Blue", "GSM": "280gsm", "Size": "2XL"}, {"SKU Code": "SKU-280-NVB-3XL", "Colorway": "Navy Blue", "GSM": "280gsm", "Size": "3XL"}, {"SKU Code": "SKU-280-NVG-M", "Colorway": "Navy Grey", "GSM": "280gsm", "Size": "M"}, {"SKU Code": "SKU-280-NVG-L", "Colorway": "Navy Grey", "GSM": "280gsm", "Size": "L"}, {"SKU Code": "SKU-280-NVG-XL", "Colorway": "Navy Grey", "GSM": "280gsm", "Size": "XL"}, {"SKU Code": "SKU-280-NVG-2XL", "Colorway": "Navy Grey", "GSM": "280gsm", "Size": "2XL"}, {"SKU Code": "SKU-280-NVG-3XL", "Colorway": "Navy Grey", "GSM": "280gsm", "Size": "3XL"}, {"SKU Code": "SKU-280-GRN-M", "Colorway": "Green", "GSM": "280gsm", "Size": "M"}, {"SKU Code": "SKU-280-GRN-L", "Colorway": "Green", "GSM": "280gsm", "Size": "L"}, {"SKU Code": "SKU-280-GRN-XL", "Colorway": "Green", "GSM": "280gsm", "Size": "XL"}, {"SKU Code": "SKU-280-GRN-2XL", "Colorway": "Green", "GSM": "280gsm", "Size": "2XL"}, {"SKU Code": "SKU-280-GRN-3XL", "Colorway": "Green", "GSM": "280gsm", "Size": "3XL"}, {"SKU Code": "SKU-280-PNK-M", "Colorway": "Pink", "GSM": "280gsm", "Size": "M"}, {"SKU Code": "SKU-280-PNK-L", "Colorway": "Pink", "GSM": "280gsm", "Size": "L"}, {"SKU Code": "SKU-280-PNK-XL", "Colorway": "Pink", "GSM": "280gsm", "Size": "XL"}, {"SKU Code": "SKU-280-PNK-2XL", "Colorway": "Pink", "GSM": "280gsm", "Size": "2XL"}, {"SKU Code": "SKU-280-PNK-3XL", "Colorway": "Pink", "GSM": "280gsm", "Size": "3XL"}, {"SKU Code": "SKU-280-PPL-M", "Colorway": "Purple", "GSM": "280gsm", "Size": "M"}, {"SKU Code": "SKU-280-PPL-L", "Colorway": "Purple", "GSM": "280gsm", "Size": "L"}, {"SKU Code": "SKU-280-PPL-XL", "Colorway": "Purple", "GSM": "280gsm", "Size": "XL"}, {"SKU Code": "SKU-280-PPL-2XL", "Colorway": "Purple", "GSM": "280gsm", "Size": "2XL"}, {"SKU Code": "SKU-280-PPL-3XL", "Colorway": "Purple", "GSM": "280gsm", "Size": "3XL"}, {"SKU Code": "SKU-320-WHT-M", "Colorway": "White", "GSM": "320gsm", "Size": "M"}, {"SKU Code": "SKU-320-WHT-L", "Colorway": "White", "GSM": "320gsm", "Size": "L"}, {"SKU Code": "SKU-320-WHT-XL", "Colorway": "White", "GSM": "320gsm", "Size": "XL"}, {"SKU Code": "SKU-320-WHT-2XL", "Colorway": "White", "GSM": "320gsm", "Size": "2XL"}, {"SKU Code": "SKU-320-BLK-M", "Colorway": "Black", "GSM": "320gsm", "Size": "M"}, {"SKU Code": "SKU-320-BLK-L", "Colorway": "Black", "GSM": "320gsm", "Size": "L"}, {"SKU Code": "SKU-320-BLK-XL", "Colorway": "Black", "GSM": "320gsm", "Size": "XL"}, {"SKU Code": "SKU-320-BLK-2XL", "Colorway": "Black", "GSM": "320gsm", "Size": "2XL"}, {"SKU Code": "SKU-320-BGE-M", "Colorway": "Beige", "GSM": "320gsm", "Size": "M"}, {"SKU Code": "SKU-320-BGE-L", "Colorway": "Beige", "GSM": "320gsm", "Size": "L"}, {"SKU Code": "SKU-320-BGE-XL", "Colorway": "Beige", "GSM": "320gsm", "Size": "XL"}, {"SKU Code": "SKU-320-BGE-2XL", "Colorway": "Beige", "GSM": "320gsm", "Size": "2XL"}, {"SKU Code": "SKU-320-BRN-M", "Colorway": "Choc Brown", "GSM": "320gsm", "Size": "M"}, {"SKU Code": "SKU-320-BRN-L", "Colorway": "Choc Brown", "GSM": "320gsm", "Size": "L"}, {"SKU Code": "SKU-320-BRN-XL", "Colorway": "Choc Brown", "GSM": "320gsm", "Size": "XL"}, {"SKU Code": "SKU-320-BRN-2XL", "Colorway": "Choc Brown", "GSM": "320gsm", "Size": "2XL"}, {"SKU Code": "SKU-320-BUR-M", "Colorway": "Burgundy Wine", "GSM": "320gsm", "Size": "M"}, {"SKU Code": "SKU-320-BUR-L", "Colorway": "Burgundy Wine", "GSM": "320gsm", "Size": "L"}, {"SKU Code": "SKU-320-BUR-XL", "Colorway": "Burgundy Wine", "GSM": "320gsm", "Size": "XL"}, {"SKU Code": "SKU-320-BUR-2XL", "Colorway": "Burgundy Wine", "GSM": "320gsm", "Size": "2XL"}, {"SKU Code": "SKU-320-NVB-M", "Colorway": "Navy Blue", "GSM": "320gsm", "Size": "M"}, {"SKU Code": "SKU-320-NVB-L", "Colorway": "Navy Blue", "GSM": "320gsm", "Size": "L"}, {"SKU Code": "SKU-320-NVB-XL", "Colorway": "Navy Blue", "GSM": "320gsm", "Size": "XL"}, {"SKU Code": "SKU-320-NVB-2XL", "Colorway": "Navy Blue", "GSM": "320gsm", "Size": "2XL"}, {"SKU Code": "SKU-320-NVG-M", "Colorway": "Navy Grey", "GSM": "320gsm", "Size": "M"}, {"SKU Code": "SKU-320-NVG-L", "Colorway": "Navy Grey", "GSM": "320gsm", "Size": "L"}, {"SKU Code": "SKU-320-NVG-XL", "Colorway": "Navy Grey", "GSM": "320gsm", "Size": "XL"}, {"SKU Code": "SKU-320-NVG-2XL", "Colorway": "Navy Grey", "GSM": "320gsm", "Size": "2XL"}, {"SKU Code": "SKU-OLD-280", "Colorway": "Assorted", "GSM": "280gsm", "Size": "Mixed"}];
+
+  const skuByCode = {};
+  SKU_CATALOG.forEach(s => { skuByCode[s["SKU Code"]] = s; });
+
+  const gsms = [...new Set(SKU_CATALOG.map(s => s.GSM))];
+  let selectedGsm = gsms[0] || "280gsm";
+  let selectedColor = "";
+  let cart = {};
+  let html5QrCode = null;
+  let scanning = false;
+  let lastScan = "";
+  let lastScanAt = 0;
+
+  document.getElementById("orderDate").valueAsDate = new Date();
+
+  function getPhoneOrders() {
+    try {
+      const raw = localStorage.getItem(PHONE_ORDERS_KEY);
+      const list = raw ? JSON.parse(raw) : [];
+      return Array.isArray(list) ? list : [];
+    } catch (e) {
+      return [];
+    }
+  }
+
+  function savePhoneOrder(rec) {
+    try {
+      const list = getPhoneOrders().filter(
+        item => !(item.orderId && rec.orderId && item.orderId.toLowerCase() === rec.orderId.toLowerCase())
+      );
+      list.unshift(rec);
+      localStorage.setItem(PHONE_ORDERS_KEY, JSON.stringify(list.slice(0, 60)));
+    } catch (e) {}
+  }
+
+  function refreshResumeBanner() {
+    const ord = document.getElementById("resumeOrderId").value.trim();
+    const banner = document.getElementById("resumeStatus");
+    const textEl = document.getElementById("resumeStatusText");
+    if (ord) {
+      banner.classList.add("active");
+      textEl.textContent = "Resuming Order ID: " + ord;
+    } else {
+      banner.classList.remove("active");
+      textEl.textContent = "";
+    }
+  }
+
+  function onResumeOrderInput() {
+    const ord = document.getElementById("resumeOrderId").value.trim();
+    refreshResumeBanner();
+    if (!ord) return;
+    const match = getPhoneOrders().find(r => (r.orderId || "").toLowerCase() === ord.toLowerCase());
+    if (match) {
+      const nameEl = document.getElementById("customerName");
+      const phoneEl = document.getElementById("phone");
+      const chanEl = document.getElementById("channel");
+      if (!nameEl.value.trim() && match.customerName) nameEl.value = match.customerName;
+      if (!phoneEl.value.trim() && match.phone) phoneEl.value = match.phone;
+      if (match.channel) chanEl.value = match.channel;
+    }
+  }
+
+  function onCustomerNameInput() {
+    const q = document.getElementById("customerName").value.trim().toLowerCase();
+    const box = document.getElementById("customerSuggestions");
+    const records = getPhoneOrders();
+    if (!records.length) {
+      box.classList.remove("show");
+      return;
+    }
+    const matches = q
+      ? records.filter(r =>
+          (r.customerName || "").toLowerCase().includes(q) ||
+          (r.orderId || "").toLowerCase().includes(q)
+        )
+      : records.slice(0, 6);
+
+    if (!matches.length) {
+      box.classList.remove("show");
+      return;
+    }
+
+    window.__nameMatches = matches.slice(0, 6);
+    box.innerHTML = window.__nameMatches.map((r, idx) => `
+      <div class="suggestion-row" onclick="pickCustomerMatch(${idx})">
+        <div class="suggestion-top">
+          <span>${r.customerName || "Unnamed"}</span>
+          <span style="color:#34d399;">${r.orderId || ""}</span>
+        </div>
+        <div class="suggestion-sub">${[r.phone, r.date].filter(Boolean).join(" • ")}</div>
+      </div>
+    `).join("");
+    box.classList.add("show");
+  }
+
+  function pickCustomerMatch(idx) {
+    const rec = (window.__nameMatches || [])[idx];
+    if (!rec) return;
+    const nameEl = document.getElementById("customerName");
+    const ordEl = document.getElementById("resumeOrderId");
+    const phoneEl = document.getElementById("phone");
+    const chanEl = document.getElementById("channel");
+
+    nameEl.value = rec.customerName || "";
+    if (rec.orderId) ordEl.value = rec.orderId;
+    if (rec.phone && !phoneEl.value.trim()) phoneEl.value = rec.phone;
+    if (rec.channel) chanEl.value = rec.channel;
+
+    document.getElementById("customerSuggestions").classList.remove("show");
+    refreshResumeBanner();
+    nameEl.focus();
+    showToast("Resumed " + (rec.orderId || "order") + " for " + (rec.customerName || ""));
+  }
+
+  function resetOrderResume() {
+    document.getElementById("resumeOrderId").value = "";
+    refreshResumeBanner();
+    showToast("Cleared resumed Order ID");
+  }
+
+  document.addEventListener("click", function (ev) {
+    const box = document.getElementById("customerSuggestions");
+    const nameEl = document.getElementById("customerName");
+    if (!box.contains(ev.target) && ev.target !== nameEl) {
+      box.classList.remove("show");
+    }
+  });
+
+  function renderPills() {
+    const gsmContainer = document.getElementById("gsmPills");
+    gsmContainer.innerHTML = "";
+    gsms.forEach(g => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "pill" + (g === selectedGsm ? " active" : "");
+      b.textContent = g;
+      b.onclick = () => { selectedGsm = g; selectedColor = ""; renderPills(); };
+      gsmContainer.appendChild(b);
+    });
+
+    const colors = [...new Set(SKU_CATALOG.filter(s => s.GSM === selectedGsm).map(s => s.Colorway))];
+    if (!colors.includes(selectedColor)) selectedColor = colors[0] || "";
+
+    const colorContainer = document.getElementById("colorPills");
+    colorContainer.innerHTML = "";
+    colors.forEach(c => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "pill" + (c === selectedColor ? " active" : "");
+      b.textContent = c;
+      b.onclick = () => { selectedColor = c; renderPills(); };
+      colorContainer.appendChild(b);
+    });
+
+    const matchingSkus = SKU_CATALOG.filter(s => s.GSM === selectedGsm && s.Colorway === selectedColor);
+    const sizeContainer = document.getElementById("sizePills");
+    sizeContainer.innerHTML = "";
+    matchingSkus.forEach(item => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "pill";
+      b.textContent = item.Size;
+      b.onclick = () => addSku(item["SKU Code"], 1);
+      sizeContainer.appendChild(b);
+    });
+  }
+
+  function addSku(code, delta) {
+    const clean = (code || "").trim().toUpperCase();
+    if (!skuByCode[clean]) {
+      showToast("Unknown SKU code: " + clean, true);
+      return;
+    }
+    cart[clean] = (cart[clean] || 0) + delta;
+    if (cart[clean] <= 0) delete cart[clean];
+    renderCart();
+    if (delta > 0) showToast("Added " + clean);
+  }
+
+  function renderCart() {
+    const codes = Object.keys(cart);
+    const totalQty = codes.reduce((sum, k) => sum + cart[k], 0);
+    const isBulk = totalQty >= 10;
+
+    document.getElementById("totalPieces").textContent = totalQty;
+    const badge = document.getElementById("tierBadge");
+    if (isBulk) {
+      badge.className = "tier-badge tier-bulk";
+      badge.textContent = "Bulk Tier (10+ pcs)";
+      document.getElementById("stickySub").textContent = "Bulk tier active (" + totalQty + " pcs)";
+    } else {
+      badge.className = "tier-badge tier-single";
+      badge.textContent = "Single Tier (<10 pcs)";
+      document.getElementById("stickySub").textContent = "Add " + Math.max(0, 10 - totalQty) + " more pcs for Bulk Tier";
+    }
+
+    const listEl = document.getElementById("cartList");
+    if (!codes.length) {
+      listEl.innerHTML = '<div class="sub" style="margin:0;">No items added yet. Scan a QR code or tap a size above.</div>';
+      return;
+    }
+
+    listEl.innerHTML = codes.map(code => {
+      const info = skuByCode[code];
+      return `
+        <div class="cart-item">
+          <div>
+            <div class="sku-code">${code}</div>
+            <div class="sku-meta">${info.GSM} • ${info.Colorway} • Size ${info.Size}</div>
+          </div>
+          <div class="qty-box">
+            <button class="qty-btn" type="button" onclick="addSku('${code}', -1)">−</button>
+            <span style="min-width:20px; text-align:center; font-weight:700;">${cart[code]}</span>
+            <button class="qty-btn" type="button" onclick="addSku('${code}', 1)">+</button>
+          </div>
+        </div>
+      `;
+    }).join("");
+  }
+
+  async function toggleScanner() {
+    const btn = document.getElementById("scanToggleBtn");
+    const readerEl = document.getElementById("reader");
+    if (!scanning) {
+      try {
+        readerEl.style.display = "block";
+        if (!html5QrCode) html5QrCode = new Html5Qrcode("reader");
+        await html5QrCode.start(
+          { facingMode: "environment" },
+          { fps: 10, qrbox: { width: 220, height: 220 } },
+          (decodedText) => {
+            const now = Date.now();
+            if (decodedText === lastScan && now - lastScanAt < 1300) return;
+            lastScan = decodedText;
+            lastScanAt = now;
+            addSku(decodedText, 1);
+          },
+          () => {}
+        );
+        scanning = true;
+        btn.textContent = "Stop Camera";
+      } catch (e) {
+        readerEl.style.display = "none";
+        showToast("Camera permission blocked or unavailable", true);
+      }
+    } else {
+      try { await html5QrCode.stop(); } catch (e) {}
+      scanning = false;
+      readerEl.style.display = "none";
+      btn.textContent = "📷 Open QR Camera";
+    }
+  }
+
+  async function submitOrder() {
+    const customerName = document.getElementById("customerName").value.trim();
+    const resumeOrderId = document.getElementById("resumeOrderId").value.trim();
+    const phone = document.getElementById("phone").value.trim();
+    const channel = document.getElementById("channel").value;
+    const orderDate = document.getElementById("orderDate").value;
+    const paymentStatus = document.getElementById("paymentStatus").value;
+    const codes = Object.keys(cart);
+
+    if (!customerName) { showToast("Enter customer / brand name", true); return; }
+    if (!codes.length) { showToast("Add at least 1 shirt first", true); return; }
+    if (!APPS_SCRIPT_URL || APPS_SCRIPT_URL.includes("PASTE_YOUR_WEB_APP_URL_HERE")) {
+      showToast("Paste your Apps Script Web App URL in APPS_SCRIPT_URL first", true);
+      return;
+    }
+
+    const totalQty = codes.reduce((sum, k) => sum + cart[k], 0);
+    const tier = totalQty >= 10 ? "Bulk" : "Single";
+    const payload = {
+      orderId: resumeOrderId || "",
+      resumeOrderId: resumeOrderId || "",
+      customerName: customerName,
+      phone: phone,
+      channel: channel,
+      orderDate: orderDate,
+      paymentStatus: paymentStatus,
+      tier: tier,
+      totalPieces: totalQty,
+      items: codes.map(code => ({
+        skuCode: code,
+        colorway: skuByCode[code].Colorway,
+        gsm: skuByCode[code].GSM,
+        size: skuByCode[code].Size,
+        qty: cart[code]
+      }))
+    };
+
+    const submitBtn = document.getElementById("submitBtn");
+    submitBtn.disabled = true;
+    submitBtn.textContent = "Sending...";
+
+    try {
+      const res = await fetch(APPS_SCRIPT_URL, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify(payload)
+      });
+
+      let returnedOrderId = resumeOrderId || "";
+      try {
+        const json = await res.json();
+        if (json && json.orderId) returnedOrderId = json.orderId;
+      } catch (e) {}
+
+      savePhoneOrder({
+        orderId: returnedOrderId || resumeOrderId || ("ORD-" + Date.now().toString().slice(-4)),
+        customerName: customerName,
+        phone: phone,
+        channel: channel,
+        date: orderDate || new Date().toISOString().slice(0, 10)
+      });
+
+      cart = {};
+      document.getElementById("resumeOrderId").value = "";
+      refreshResumeBanner();
+      renderCart();
+      showToast("Logged to Sales Log" + (returnedOrderId ? " (" + returnedOrderId + ")" : ""));
+    } catch (e) {
+      showToast("Failed to send order to sheet", true);
+    } finally {
+      submitBtn.disabled = false;
+      submitBtn.textContent = "Log to Sheet";
+    }
+  }
+
+  function showToast(msg, isError) {
+    const el = document.getElementById("toast");
+    el.textContent = msg;
+    el.style.borderColor = isError ? "#ef4444" : "#10b981";
+    el.style.display = "block";
+    clearTimeout(window.__toastTimer);
+    window.__toastTimer = setTimeout(() => { el.style.display = "none"; }, 2600);
+  }
+
+  renderPills();
+  renderCart();
+</script>
+</body>
+</html>
